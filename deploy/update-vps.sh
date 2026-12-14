@@ -19,5 +19,5 @@ pm2 save
 
 echo "KlubHRMS deployment complete! Checking health..."
 sleep 2
-curl -fsS http://127.0.0.1:5050/api/health || true
+curl -fsS http://127.0.0.1:5055/api/health || true
 echo ""

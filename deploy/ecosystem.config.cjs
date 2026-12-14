@@ -12,7 +12,7 @@ module.exports = {
       env: {
         NODE_ENV: 'production',
         SERVE_FRONTEND: 'true',
-        PORT: '5050',
+        PORT: '5055',
       },
     },
   ],
