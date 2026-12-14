@@ -37,12 +37,18 @@ async function bootstrap() {
       env.DEVICE_PROTOCOL_VERIFIED &&
       env.Z900_AUTO_SYNC
     ) {
-      startZ900Poller(env.Z900_POLL_INTERVAL_SEC);
-      logger.info('Started Z900 Wi-Fi LAN auto-sync poller', {
-        host: env.Z900_HOST,
-        port: env.Z900_PORT,
-        intervalSec: env.Z900_POLL_INTERVAL_SEC,
-      });
+      if (process.platform === 'win32') {
+        startZ900Poller(env.Z900_POLL_INTERVAL_SEC);
+        logger.info('Started Z900 Wi-Fi LAN auto-sync poller', {
+          host: env.Z900_HOST,
+          port: env.Z900_PORT,
+          intervalSec: env.Z900_POLL_INTERVAL_SEC,
+        });
+      } else {
+        logger.warn(
+          'Z900_AUTO_SYNC is enabled but host OS is not Windows; skipping local Z900Bridge.exe poller on cloud server'
+        );
+      }
     }
 
     httpServer.listen(env.PORT, () => {

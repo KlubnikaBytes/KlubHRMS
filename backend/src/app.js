@@ -108,7 +108,7 @@ export function createApp() {
 
   // Optionally serve the built Vite frontend for single-origin production deployments (Render/Railway/Docker/VPS)
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
-  const frontendDistDir = path.resolve(__dirname, '../../..', 'frontend', 'dist');
+  const frontendDistDir = path.resolve(__dirname, '../..', 'frontend', 'dist');
   const frontendIndexHtml = path.join(frontendDistDir, 'index.html');
   const shouldServeFrontend =
     (env.SERVE_FRONTEND || env.NODE_ENV === 'production') && fs.existsSync(frontendIndexHtml);
