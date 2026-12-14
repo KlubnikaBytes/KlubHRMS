@@ -1,0 +1,72 @@
+import mongoose from 'mongoose';
+
+const notificationSchema = new mongoose.Schema(
+  {
+    notificationId: { type: String, required: true, unique: true, index: true },
+    recipientUserId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
+    recipientEmployeeId: { type: String, default: null, index: true },
+    title: { type: String, required: true, trim: true },
+    message: { type: String, required: true, trim: true },
+    type: {
+      type: String,
+      enum: [
+        'LEAVE_SUBMITTED',
+        'LEAVE_APPROVED',
+        'LEAVE_REJECTED',
+        'PAYSLIP_GENERATED',
+        'PAYSLIP_EMAILED',
+        'IT_TICKET_CREATED',
+        'IT_TICKET_ASSIGNED',
+        'IT_TICKET_UPDATED',
+        'HR_TICKET_CREATED',
+        'HR_TICKET_ASSIGNED',
+        'HR_TICKET_UPDATED',
+        'PIP_ISSUED',
+        'PIP_EXTENDED',
+        'PIP_REDUCED',
+        'PIP_REMINDER',
+        'PIP_UPDATED',
+        'PIP_COMPLETED',
+        'RESIGNATION_SUBMITTED',
+        'RESIGNATION_APPROVED',
+        'RESIGNATION_REJECTED',
+        'RESIGNATION_STAGE_UPDATED',
+        'COMPOFF_SUBMITTED',
+        'COMPOFF_APPROVED',
+        'COMPOFF_REJECTED',
+        'COMPOFF_ADJUSTED',
+        'COMPOFF_EXPIRING_SOON',
+        'COMPOFF_EXPIRED',
+        'REIMBURSEMENT_SUBMITTED',
+        'REIMBURSEMENT_APPROVED',
+        'REIMBURSEMENT_REJECTED',
+        'REIMBURSEMENT_PAID',
+        'REIMBURSEMENT_OVERDUE',
+        'ATTENDANCE_MORNING_REMINDER',
+        'ATTENDANCE_LUNCH_REMINDER',
+        'ATTENDANCE_OUTSIDE_ALERT',
+        'ATTENDANCE_EVENING_REMINDER',
+        'CALENDAR_EVENT',
+        'REGULARIZATION_UPDATE',
+        'DOCUMENT_UPDATE',
+        'ANNOUNCEMENT',
+      ],
+      default: 'ANNOUNCEMENT',
+      index: true,
+    },
+    relatedRecordId: { type: String, default: null },
+    relatedRoute: { type: String, default: null },
+    isRead: { type: Boolean, default: false, index: true },
+    readAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+notificationSchema.index({ recipientUserId: 1, createdAt: -1 });
+
+export default mongoose.model('Notification', notificationSchema);

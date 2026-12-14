@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: klubhrms-app
+    runtime: node
+    plan: starter
+    buildCommand: npm run install:all && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SERVE_FRONTEND
+        value: "true"
+      - key: SIMULATOR_ENABLED
+        value: "false"
+      - key: TIMEZONE
+        value: Asia/Kolkata
+      - key: DEVICE_PROTOCOL
+        value: lan_sync_agent
+      - key: DEVICE_PROTOCOL_VERIFIED
+        value: "true"
+      - key: Z900_AUTO_SYNC
+        value: "false"
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: DEVICE_API_SECRET
+        generateValue: true
+      - key: FRONTEND_URL
+        sync: false

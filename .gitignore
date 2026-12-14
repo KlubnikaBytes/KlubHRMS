@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Environment & Secret Files (never commit real credentials)
+.env
+.env.*
+!.env.example
+
+# Vendor SDK archive (large binary dump; only backend/native/z900-bridge runtime is tracked)
+Z500 sdk/
+
+# Runtime private uploads, payslips & generated files
+backend/storage/
+storage/
+.tmp_private_storage/
+**/.tmp_private_storage/
+
+# Logs, caches & build artifacts
+logs/
+*.log
+dist/
+build/
+coverage/
+.vite/
+.turbo/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

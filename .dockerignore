@@ -1,0 +1,14 @@
+.git
+.gitignore
+node_modules
+**/node_modules
+**/.env
+**/.env.*
+!**/.env.example
+frontend/dist
+backend/storage
+Z500 sdk
+docs
+logs
+*.log
+coverage
