@@ -135,7 +135,7 @@ async function discoverZ900LanHost({
     for (let i = 0; i < candidates.length; i += batchSize) {
       const batch = candidates.slice(i, i + batchSize);
       const results = await Promise.all(
-        batch.map(async (ip) => ((await probeTcpPort(ip, port, 350)) ? ip : null))
+        batch.map(async (ip) => ((await probeTcpPort(ip, port, 1500)) ? ip : null))
       );
       for (const hit of results) {
         if (hit) openHosts.push(hit);
