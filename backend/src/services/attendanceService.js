@@ -110,9 +110,30 @@ export async function processAttendanceTransaction({
     eventSequenceId,
   });
 
-  // Check duplicate proactively and enforce unique index on write
-  const existing = await AttendanceTransaction.findOne({ transactionHash }).lean();
+  // Check duplicate proactively (exact hash OR same-second biometric punch regardless of vmode/verificationMethod)
+  const existing = await AttendanceTransaction.findOne({
+    $or: [
+      { transactionHash },
+      ...(source === 'biometric_device'
+        ? [
+            {
+              deviceId: device.deviceId,
+              deviceUserId: String(deviceUserId).trim(),
+              punchTimestamp: parsedTime.punchTimestamp,
+              isTestData,
+            },
+          ]
+        : []),
+    ],
+  }).lean();
   if (existing) {
+    if (existing.verificationMethod === 'Unknown' && normalizedMethod !== 'Unknown') {
+      await AttendanceTransaction.updateOne(
+        { _id: existing._id },
+        { $set: { verificationMethod: normalizedMethod } }
+      );
+      existing.verificationMethod = normalizedMethod;
+    }
     await DeviceLog.create({
       deviceId: device.deviceId,
       branchId: device.branchId,

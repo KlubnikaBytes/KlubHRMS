@@ -415,7 +415,7 @@ async function ingestDeviceLogs(device, logs = []) {
   }
 
   const seenHashes = new Set();
-  const candidates = [];
+  const candidateByKey = new Map();
   const maxFutureMs = Date.now() + 24 * 60 * 60 * 1000;
   let corruptSkipped = 0;
 
@@ -445,7 +445,25 @@ async function ingestDeviceLogs(device, logs = []) {
     if (seenHashes.has(transactionHash)) continue;
     seenHashes.add(transactionHash);
 
-    candidates.push({
+    const punchKey = `${deviceUserId}|${parsedTime.punchTimestampISO}`;
+    const existingCand = candidateByKey.get(punchKey);
+    // Z900 ReadGLogWithPos can emit a paired photo/status event (e.g. vmode=23/Unknown)
+    // at the exact same second as the real biometric event (vmode=1/Fingerprint); keep the richer one.
+    if (existingCand) {
+      if (existingCand.verificationMethod === 'Unknown' && verificationMethod !== 'Unknown') {
+        candidateByKey.set(punchKey, {
+          raw,
+          deviceUserId,
+          parsedTime,
+          verificationMethod,
+          explicitType,
+          transactionHash,
+        });
+      }
+      continue;
+    }
+
+    candidateByKey.set(punchKey, {
       raw,
       deviceUserId,
       parsedTime,
@@ -455,6 +473,8 @@ async function ingestDeviceLogs(device, logs = []) {
     });
   }
 
+  const candidates = Array.from(candidateByKey.values());
+
   if (corruptSkipped > 0) {
     logger.warn('Skipped corrupted or future-dated Z900 log records', {
       deviceId: device.deviceId,
@@ -462,20 +482,50 @@ async function ingestDeviceLogs(device, logs = []) {
     });
   }
 
-  // Filter out punches already stored in MongoDB in O(batches)
+  // Filter out punches already stored in MongoDB (by transactionHash OR same deviceUserId+timestamp)
   const existingHashes = new Set();
+  const existingPunchKeys = new Set();
   const HASH_QUERY_CHUNK = 1000;
   for (let i = 0; i < candidates.length; i += HASH_QUERY_CHUNK) {
-    const chunkHashes = candidates.slice(i, i + HASH_QUERY_CHUNK).map((c) => c.transactionHash);
-    const found = await AttendanceTransaction.find({ transactionHash: { $in: chunkHashes } })
-      .select('transactionHash')
-      .lean();
-    for (const row of found) {
+    const chunk = candidates.slice(i, i + HASH_QUERY_CHUNK);
+    const chunkHashes = chunk.map((c) => c.transactionHash);
+    const chunkTimestamps = chunk.map((c) => c.parsedTime.punchTimestamp);
+    const [foundByHash, foundByTs] = await Promise.all([
+      AttendanceTransaction.find({ transactionHash: { $in: chunkHashes } })
+        .select('transactionHash')
+        .lean(),
+      AttendanceTransaction.find({
+        deviceId: device.deviceId,
+        isTestData: false,
+        punchTimestamp: { $in: chunkTimestamps },
+      })
+        .select('_id deviceUserId punchTimestamp verificationMethod')
+        .lean(),
+    ]);
+    for (const row of foundByHash) {
       existingHashes.add(row.transactionHash);
+    }
+    for (const row of foundByTs) {
+      const key = `${row.deviceUserId}|${new Date(row.punchTimestamp).toISOString()}`;
+      existingPunchKeys.add(key);
+      // Upgrade 'Unknown' verificationMethod in place if the new read provides a known method
+      if (row.verificationMethod === 'Unknown') {
+        const better = candidateByKey.get(key);
+        if (better && better.verificationMethod !== 'Unknown') {
+          await AttendanceTransaction.updateOne(
+            { _id: row._id },
+            { $set: { verificationMethod: better.verificationMethod } }
+          );
+        }
+      }
     }
   }
 
-  const newCandidates = candidates.filter((c) => !existingHashes.has(c.transactionHash));
+  const newCandidates = candidates.filter(
+    (c) =>
+      !existingHashes.has(c.transactionHash) &&
+      !existingPunchKeys.has(`${c.deviceUserId}|${c.parsedTime.punchTimestampISO}`)
+  );
   const duplicatesSkipped = candidates.length - newCandidates.length;
 
   if (newCandidates.length === 0) {

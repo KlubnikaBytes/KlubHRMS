@@ -57,19 +57,37 @@ export function summarizeDayTransactions(txs = [], shiftConfig = {}, options = {
     (t) => t.punchType === 'IN' || t.punchType === 'OUT'
   );
 
+  // First collapse exact-same-second hardware duplicates (e.g., paired vmode=1 & vmode=23 events)
+  const sameSecondDeduped = [];
+  for (const tx of rawSorted) {
+    const prev = sameSecondDeduped[sameSecondDeduped.length - 1];
+    if (
+      prev &&
+      tx.source !== 'manual_admin' &&
+      prev.source !== 'manual_admin' &&
+      new Date(tx.punchTimestamp).getTime() === new Date(prev.punchTimestamp).getTime()
+    ) {
+      if (prev.verificationMethod === 'Unknown' && tx.verificationMethod !== 'Unknown') {
+        sameSecondDeduped[sameSecondDeduped.length - 1] = tx;
+      }
+      continue;
+    }
+    sameSecondDeduped.push(tx);
+  }
+
   // Deduplicate rapid hardware bounces (<= 10s) ONLY when keeping them would break pairing:
   // - Never silently discard any punch if explicit directions are present (handled safely in loop).
   // - In alternating UNKNOWN mode: never drop punches on an even-count sequence (unless paired explicitly),
   //   only collapse an accidental <= 10s double-tap when count is odd so real step-out/re-entry scans stay intact.
   const DOUBLE_PUNCH_WINDOW_MS = 10 * 1000;
-  let sorted = rawSorted;
+  let sorted = sameSecondDeduped;
 
-  if (!hasExplicitDir && rawSorted.length >= 3 && rawSorted.length % 2 === 1) {
+  if (!hasExplicitDir && sameSecondDeduped.length >= 3 && sameSecondDeduped.length % 2 === 1) {
     const candidate = [];
     let droppedForParity = false;
 
-    for (let i = 0; i < rawSorted.length; i++) {
-      const tx = rawSorted[i];
+    for (let i = 0; i < sameSecondDeduped.length; i++) {
+      const tx = sameSecondDeduped[i];
       const prev = candidate[candidate.length - 1];
       if (!droppedForParity && prev && tx.source !== 'manual_admin') {
         const gapMs = new Date(tx.punchTimestamp).getTime() - new Date(prev.punchTimestamp).getTime();
@@ -78,7 +96,7 @@ export function summarizeDayTransactions(txs = [], shiftConfig = {}, options = {
         // 1) It's an inside-session double-tap at entry (prev is IN -> candidate index before push is odd), OR
         // 2) It's a completed past day (!isToday) with a trailing rapid double-tap on exit.
         const prevIsInSlot = (candidate.length - 1) % 2 === 0;
-        const isTrailingEndOfPastDay = !isToday && i === rawSorted.length - 1;
+        const isTrailingEndOfPastDay = !isToday && i === sameSecondDeduped.length - 1;
         if (isRapidBounce && (prevIsInSlot || isTrailingEndOfPastDay)) {
           droppedForParity = true;
           continue;
