@@ -416,11 +416,20 @@ async function ingestDeviceLogs(device, logs = []) {
 
   const seenHashes = new Set();
   const candidates = [];
+  const maxFutureMs = Date.now() + 24 * 60 * 60 * 1000;
+  let corruptSkipped = 0;
 
   for (const raw of logs) {
     const deviceUserId = String(raw.deviceUserId || '').trim();
     const parsedTime = parseDeviceTimestamp(raw.timestamp);
     if (!deviceUserId || !parsedTime) continue;
+
+    // Reject corrupted Z900 flash/RTC slots (e.g. year 2136-02-05 garbage records)
+    const txMs = parsedTime.punchTimestamp.getTime();
+    if (txMs > maxFutureMs || parsedTime.punchDate < '2020-01-01') {
+      corruptSkipped++;
+      continue;
+    }
 
     const verificationMethod = normalizeVerificationMethod(raw.verificationMethod);
     const explicitType = normalizePunchType(raw.punchType);
@@ -443,6 +452,13 @@ async function ingestDeviceLogs(device, logs = []) {
       verificationMethod,
       explicitType,
       transactionHash,
+    });
+  }
+
+  if (corruptSkipped > 0) {
+    logger.warn('Skipped corrupted or future-dated Z900 log records', {
+      deviceId: device.deviceId,
+      corruptSkipped,
     });
   }
 

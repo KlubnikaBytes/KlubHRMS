@@ -233,7 +233,7 @@ namespace Z900Bridge
                                     int tmno, eno, emno, vmode, yr, mon, day, hr, min, sec;
                                     while (SBXPCDLL.GetGeneralLogData(machineNo, out tmno, out eno, out emno, out vmode, out yr, out mon, out day, out hr, out min, out sec))
                                     {
-                                        if (yr < 2000 || mon < 1 || mon > 12 || day < 1 || day > 31) continue;
+                                        if (yr < 2020 || yr > DateTime.UtcNow.Year + 1 || mon < 1 || mon > 12 || day < 1 || day > 31) continue;
                                         newLogs.Add(new LogRecord
                                         {
                                             DeviceUserId = eno.ToString(CultureInfo.InvariantCulture),
@@ -350,7 +350,7 @@ namespace Z900Bridge
                     int tmno, eno, emno, vmode, yr, mon, day, hr, min, sec;
                     while (SBXPCDLL.GetAllGLogData(machineNo, out tmno, out eno, out emno, out vmode, out yr, out mon, out day, out hr, out min, out sec))
                     {
-                        if (yr < 2000 || mon < 1 || mon > 12 || day < 1 || day > 31) continue;
+                        if (yr < 2020 || yr > DateTime.UtcNow.Year + 1 || mon < 1 || mon > 12 || day < 1 || day > 31) continue;
                         logs.Add(new LogRecord
                         {
                             DeviceUserId = eno.ToString(CultureInfo.InvariantCulture),
